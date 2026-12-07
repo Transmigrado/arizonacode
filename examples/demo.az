@@ -1,0 +1,32 @@
+# Arizona demo: run with `cargo run -- examples/demo.az`
+
+# One-line functions; `if` is an expression, the last value is the result.
+fn fizz(n) = if n % 15 == 0 { "FizzBuzz" } else if n % 3 == 0 { "Fizz" } else if n % 5 == 0 { "Buzz" } else { n }
+
+1..16 |> map(fizz) |> join(" ") |> print
+
+# Maps, lambdas and pipelines.
+users = [
+  {name: "Ana", age: 31},
+  {name: "Luis", age: 17},
+  {name: "Sol", age: 45},
+]
+
+adults = users |> filter(u -> u.age >= 18) |> map(u -> u.name)
+print("adults: {join(adults, ", ")}")
+
+total = users |> map(u -> u.age) |> sum
+print("average age: {total / len(users)}")
+
+# Block functions, loops and closures.
+fn counter() {
+  n = 0
+  fn() {
+    n += 1
+    n
+  }
+}
+
+tick = counter()
+for i in 0..3 { tick() }
+print("ticks: {tick()}")

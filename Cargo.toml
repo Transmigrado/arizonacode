@@ -1,0 +1,11 @@
+[package]
+name = "arizona"
+version = "0.1.0"
+edition = "2021"
+description = "Arizona: a token-efficient programming language designed for AI models"
+
+[[bin]]
+name = "arizona"
+path = "src/main.rs"
+
+[dependencies]
