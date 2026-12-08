@@ -4,7 +4,8 @@ An executable programming language designed to be read and written by AI models:
 little syntax, few tokens, one way to do each thing.
 
 Status: v0.1, a tree-walking interpreter written in Rust. It runs scripts, builds
-standalone executables, and builds desktop apps with windows.
+standalone executables, and builds desktop apps with a graphical interface (macOS only
+for now).
 
 ## Usage
 
@@ -90,7 +91,7 @@ print(shapes.area(2))
 A module is a map of the names its file defines at the top level. Each file has its own
 scope and is loaded once.
 
-## Windows and UI
+## Graphical interface (UI)
 
 ```
 count = 0
