@@ -1,0 +1,7 @@
+# JSON file storage for the todo app.
+
+fn load(path) = if exists(path) { from_json(read(path)) } else { [] }
+
+fn save(path, items) {
+  write(path, to_json(items, 2) + "\n")
+}

@@ -1,0 +1,60 @@
+# Todo list stored as JSON in ~/.arizona_todo.json (or $TODO_FILE).
+#
+#   arizona examples/todo/todo.az add buy milk
+#   arizona examples/todo/todo.az list
+#   arizona examples/todo/todo.az done 1
+#   arizona examples/todo/todo.az rm 1
+
+use store
+
+path = env("TODO_FILE") or env("HOME") + "/.arizona_todo.json"
+argv = args()
+items = store.load(path)
+
+fn arg(i) = if i < len(argv) { argv[i] } else { fail("missing argument") }
+
+# 1-based item number as text -> list index.
+fn pick(shown) {
+  n = num(shown)
+  if n == nil or floor(n) != n or n < 1 or n > len(items) { fail("no such item: {shown}") }
+  n - 1
+}
+
+fn show() {
+  if len(items) == 0 {
+    print("nothing to do")
+    ret
+  }
+  i = 1
+  for it in items {
+    mark = if it.done { "x" } else { " " }
+    print("{i}. [{mark}] {it.title}")
+    i += 1
+  }
+}
+
+fn main() {
+  cmd = if len(argv) > 0 { argv[0] } else { "list" }
+  if cmd == "add" {
+    title = slice(argv, 1, len(argv)) |> join(" ")
+    if title == "" { fail("usage: add TITLE") }
+    push(items, {title: title, done: false})
+    print("added: {title}")
+  } else if cmd == "list" {
+    show()
+  } else if cmd == "done" {
+    items[pick(arg(1))].done = true
+    show()
+  } else if cmd == "rm" {
+    gone = del(items, pick(arg(1)))
+    print("removed: {gone.title}")
+  } else {
+    fail("unknown command: {cmd} (use add, list, done or rm)")
+  }
+  if cmd != "list" { store.save(path, items) }
+}
+
+try { main() } catch e {
+  eprint("todo: {e}")
+  exit(1)
+}

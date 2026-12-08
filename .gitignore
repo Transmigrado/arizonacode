@@ -1,1 +1,18 @@
+# Rust build output
 /target
+
+# Executables and apps produced by `arizona build`
+/dist
+*.app
+
+# macOS
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
+*.swp
+
+# Local environment and secrets
+.env
+.env.*

@@ -1,0 +1,86 @@
+# Calculator: evaluates expressions such as  2 + 3 * (4 - 1)
+# Run with `cargo run -- examples/calc.az`
+
+# Text -> list of numbers and operator strings; nil if the text is invalid.
+fn tokens(src) {
+  out = []
+  cur = ""
+  for ch in src {
+    if has("0123456789.", ch) {
+      cur += ch
+    } else {
+      if cur != "" {
+        if num(cur) == nil { ret nil }
+        push(out, num(cur))
+        cur = ""
+      }
+      if has("+-*/()", ch) { push(out, ch) } else if ch != " " { ret nil }
+    }
+  }
+  if cur != "" {
+    if num(cur) == nil { ret nil }
+    push(out, num(cur))
+  }
+  out
+}
+
+# Parser state is a map: {toks, i}. Errors are raised with `fail`.
+fn peek(p) = if p.i < len(p.toks) { p.toks[p.i] } else { nil }
+
+fn take(p) {
+  t = peek(p)
+  p.i += 1
+  t
+}
+
+# expr = term (("+" | "-") term)*
+fn expr(p) {
+  v = term(p)
+  while peek(p) == "+" or peek(p) == "-" {
+    op = take(p)
+    r = term(p)
+    v = if op == "+" { v + r } else { v - r }
+  }
+  v
+}
+
+# term = unary (("*" | "/") unary)*
+fn term(p) {
+  v = unary(p)
+  while peek(p) == "*" or peek(p) == "/" {
+    op = take(p)
+    r = unary(p)
+    v = if op == "*" { v * r } else { v / r }
+  }
+  v
+}
+
+# unary = "-" unary | atom
+fn unary(p) = if peek(p) == "-" { take(p); -unary(p) } else { atom(p) }
+
+# atom = number | "(" expr ")"
+fn atom(p) {
+  t = take(p)
+  if type(t) == "num" { ret t }
+  if t == nil { fail("unexpected end") }
+  if t != "(" { fail("unexpected {t}") }
+  v = expr(p)
+  if take(p) != ")" { fail("missing )") }
+  v
+}
+
+fn calc(src) {
+  toks = tokens(src)
+  if toks == nil { fail("invalid input") }
+  p = {toks: toks, i: 0}
+  v = expr(p)
+  if p.i < len(toks) { fail("unexpected {peek(p)}") }
+  v
+}
+
+print("Arizona calculator. Type an expression, or q to quit.")
+while true {
+  line = input("> ")
+  if line == nil or trim(line) == "q" { break }
+  if trim(line) != "" { print(try { calc(line) } catch e { "error: {e}" }) }
+}

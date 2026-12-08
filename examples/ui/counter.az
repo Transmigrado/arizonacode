@@ -1,0 +1,21 @@
+# A window with a counter.
+#   arizona examples/ui/counter.az
+#   arizona build examples/ui/counter.az --app -o dist/Counter
+
+count = 0
+name = ""
+
+fn view() = [
+  heading("Counter"),
+  label("Clicked {count} times"),
+  row(
+    button("+1", () -> count += 1),
+    button("-1", () -> count -= 1),
+    button("Reset", () -> count = 0),
+  ),
+  sep(),
+  row(label("Your name:"), field(name, v -> name = v)),
+  if name != "" { label("Hello, {name}!") },
+]
+
+window("Counter", 420, 260, view)

@@ -9,3 +9,10 @@ name = "arizona"
 path = "src/main.rs"
 
 [dependencies]
+eframe = { version = "0.38.0", default-features = false, features = ["glow", "default_fonts"], optional = true }
+
+[features]
+default = ["ui"]
+# Windows and widgets (`window`, `button`, ...). Build with --no-default-features
+# for a dependency-free, terminal-only interpreter.
+ui = ["dep:eframe"]

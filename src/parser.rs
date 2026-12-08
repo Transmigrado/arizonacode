@@ -54,6 +54,8 @@ pub enum Expr {
     Field(Box<Expr>, String),
     Lambda(Rc<FnDef>),
     If(Box<Expr>, Vec<Stmt>, Option<Vec<Stmt>>),
+    /// body, optional `catch name { ... }`; without a handler an error yields nil
+    Try(Vec<Stmt>, Option<(String, Vec<Stmt>)>),
 }
 
 pub enum Target {
@@ -72,6 +74,8 @@ pub enum StmtKind {
     Ret(Option<Expr>),
     Break,
     Next,
+    /// module path (relative to the current file), name it is bound to
+    Use(String, String),
 }
 
 pub struct Stmt {
@@ -233,39 +237,58 @@ impl Parser {
                     self.advance();
                     StmtKind::Break
                 }
+                Tok::Use => {
+                    self.advance();
+                    match self.advance() {
+                        Tok::Ident(name) => StmtKind::Use(name.clone(), name),
+                        Tok::Str(parts) => match parts.as_slice() {
+                            [StrPart::Lit(path)] => {
+                                let file = path.rsplit('/').next().unwrap_or("");
+                                let name = file.strip_suffix(".az").unwrap_or(file);
+                                let valid = !name.is_empty()
+                                    && name.chars().all(|ch| ch.is_alphanumeric() || ch == '_')
+                                    && !name.starts_with(|ch: char| ch.is_ascii_digit());
+                                if !valid {
+                                    return Err(self.err("module file name must be a valid name"));
+                                }
+                                StmtKind::Use(path.clone(), name.to_string())
+                            }
+                            _ => return Err(self.err("module path cannot use interpolation")),
+                        },
+                        t => return Err(self.err(&format!("expected a module, found {t:?}"))),
+                    }
+                }
                 Tok::Next => {
                     self.advance();
                     StmtKind::Next
                 }
-                _ => {
-                    let e = self.expr()?;
-                    let op = match self.peek() {
-                        Tok::Assign => Some(None),
-                        Tok::PlusEq => Some(Some(BinOp::Add)),
-                        Tok::MinusEq => Some(Some(BinOp::Sub)),
-                        Tok::StarEq => Some(Some(BinOp::Mul)),
-                        Tok::SlashEq => Some(Some(BinOp::Div)),
-                        _ => None,
-                    };
-                    match op {
-                        Some(op) => {
-                            let target = match e {
-                                Expr::Var(n) => Target::Var(n),
-                                Expr::Index(a, b) => Target::Index(*a, *b),
-                                Expr::Field(a, k) => Target::Field(*a, k),
-                                _ => return Err(self.err("invalid assignment target")),
-                            };
-                            self.advance();
-                            self.skip_nl();
-                            let value = self.expr()?;
-                            StmtKind::Assign(target, op, value)
-                        }
-                        None => StmtKind::Expr(e),
-                    }
-                }
+                _ => self.simple_stmt()?,
             }
         };
         Ok(Stmt { kind, line })
+    }
+
+    /// An expression, or an assignment such as `x = e` or `x.k += e`.
+    fn simple_stmt(&mut self) -> PResult<StmtKind> {
+        let e = self.expr()?;
+        let op = match self.peek() {
+            Tok::Assign => None,
+            Tok::PlusEq => Some(BinOp::Add),
+            Tok::MinusEq => Some(BinOp::Sub),
+            Tok::StarEq => Some(BinOp::Mul),
+            Tok::SlashEq => Some(BinOp::Div),
+            _ => return Ok(StmtKind::Expr(e)),
+        };
+        let target = match e {
+            Expr::Var(n) => Target::Var(n),
+            Expr::Index(a, b) => Target::Index(*a, *b),
+            Expr::Field(a, k) => Target::Field(*a, k),
+            _ => return Err(self.err("invalid assignment target")),
+        };
+        self.advance();
+        self.skip_nl();
+        let value = self.expr()?;
+        Ok(StmtKind::Assign(target, op, value))
     }
 
     /// Parses `(params) = expr` or `(params) { block }` after `fn [name]`.
@@ -491,11 +514,12 @@ impl Parser {
     fn lambda(&mut self, params: Vec<String>) -> PResult<Expr> {
         self.skip_nl();
         let line = self.line();
-        let body = self.expr()?;
+        // The body may be an assignment, so callbacks can be `() -> n += 1`.
+        let kind = self.simple_stmt()?;
         Ok(Expr::Lambda(Rc::new(FnDef {
             name: None,
             params,
-            body: vec![Stmt { kind: StmtKind::Expr(body), line }],
+            body: vec![Stmt { kind, line }],
         })))
     }
 
@@ -554,6 +578,18 @@ impl Parser {
             Tok::LBrace => self.map_rest(),
             Tok::Fn => Ok(Expr::Lambda(self.fn_rest(None)?)),
             Tok::If => self.if_rest(),
+            Tok::Try => {
+                let body = self.block()?;
+                let k = self.past_nl();
+                let handler = if *self.peek_at(k) == Tok::Catch {
+                    self.pos += k + 1;
+                    let name = self.ident()?;
+                    Some((name, self.block()?))
+                } else {
+                    None
+                };
+                Ok(Expr::Try(body, handler))
+            }
             t => Err(format!("line {line}: unexpected {t:?}")),
         }
     }

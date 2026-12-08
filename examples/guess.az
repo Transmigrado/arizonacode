@@ -1,0 +1,28 @@
+#!/usr/bin/env arizona
+# Guess the number. Run it directly: ./examples/guess.az
+
+secret = floor(rand() * 100) + 1
+tries = 0
+print("I picked a number from 1 to 100. Guess it! (q to quit)")
+
+while true {
+  line = input("> ")
+  if line == nil or trim(line) == "q" {
+    print("It was {secret}. Bye!")
+    break
+  }
+  n = num(line)
+  if n == nil {
+    print("Type a number.")
+    next
+  }
+  tries += 1
+  if n < secret {
+    print("Higher.")
+  } else if n > secret {
+    print("Lower.")
+  } else {
+    print("Correct! You got it in {tries} tries.")
+    break
+  }
+}

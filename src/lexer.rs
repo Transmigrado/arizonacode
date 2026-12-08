@@ -28,6 +28,9 @@ pub enum Tok {
     And,
     Or,
     Not,
+    Try,
+    Catch,
+    Use,
     // punctuation
     LParen,
     RParen,
@@ -189,6 +192,9 @@ pub fn lex(src: &str) -> Result<Vec<Token>, String> {
                 "and" => Tok::And,
                 "or" => Tok::Or,
                 "not" => Tok::Not,
+                "try" => Tok::Try,
+                "catch" => Tok::Catch,
+                "use" => Tok::Use,
                 _ => Tok::Ident(word),
             };
             out.push(Token { tok, line });

@@ -1,0 +1,44 @@
+# Todo list with a window; saved to ~/.arizona_todo_ui.json
+#   arizona examples/ui/todo.az
+#   arizona build examples/ui/todo.az --app -o dist/Todo
+
+path = env("HOME") + "/.arizona_todo_ui.json"
+items = if exists(path) { from_json(read(path)) } else { [] }
+draft = ""
+
+fn save() {
+  write(path, to_json(items, 2))
+}
+
+fn add() {
+  if trim(draft) == "" { ret }
+  push(items, {title: trim(draft), done: false})
+  draft = ""
+  save()
+}
+
+fn toggle(it, done) {
+  it.done = done
+  save()
+}
+
+fn remove(it) {
+  del(items, find(items, it))
+  save()
+}
+
+fn item_row(it) = row(
+  check(it.title, it.done, v -> toggle(it, v)),
+  button("x", () -> remove(it)),
+)
+
+fn view() = [
+  heading("Todo"),
+  row(field(draft, v -> draft = v, add), button("Add", add)),
+  sep(),
+  if len(items) == 0 { label("Nothing to do.") } else { map(items, item_row) },
+  sep(),
+  label("{len(filter(items, it -> not it.done))} left"),
+]
+
+window("Todo", 420, 480, view)
